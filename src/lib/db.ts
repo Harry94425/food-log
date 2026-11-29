@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { FoodItem } from './recognizer/types';
 
 export const DB_NAME = 'foodlog.db';
-const DATABASE_VERSION = 7;
+const DATABASE_VERSION = 8;
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'late_night' | 'snack' | 'drink' | 'ride_fuel';
 
@@ -179,6 +179,16 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   if (current < 7) {
     // v5 起沒在用的 hidden 欄位（以前 Strava 活動「刪除」只隱藏），拿掉
     await db.execAsync(`ALTER TABLE exercises DROP COLUMN hidden;`);
+  }
+  if (current < 8) {
+    // 店家轉盤：自己加的店家（custom = 1），和不想轉到的店家（excluded = 1，吃過的店家也能排除）
+    await db.execAsync(`
+      CREATE TABLE wheel_stores (
+        name TEXT PRIMARY KEY,
+        custom INTEGER NOT NULL DEFAULT 0,
+        excluded INTEGER NOT NULL DEFAULT 0
+      );
+    `);
   }
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
 }

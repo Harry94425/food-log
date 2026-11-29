@@ -46,7 +46,15 @@ const snap = (s: Snapshot) => JSON.stringify(s);
 export default function MealEditorScreen() {
   const { colors, ui } = useTheme();
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ date?: string; id?: string; mealType?: MealType; recovered?: string }>();
+  const params = useLocalSearchParams<{
+    date?: string;
+    id?: string;
+    mealType?: MealType;
+    recovered?: string;
+    store?: string;
+  }>();
+  // 從店家轉盤選了店家進來會帶 store，順便搜尋這家吃過的餐點
+  const presetStore = params.store ?? '';
   const editId = params.id ? Number(params.id) : null;
 
   const [date, setDate] = useState(params.date ?? toDateKey());
@@ -55,9 +63,9 @@ export default function MealEditorScreen() {
     params.mealType && params.mealType in MEAL_LABELS ? params.mealType : defaultMealType(),
   );
   const [title, setTitle] = useState('');
-  const [store, setStore] = useState('');
+  const [store, setStore] = useState(presetStore);
   const [price, setPrice] = useState('');
-  const [pastQuery, setPastQuery] = useState('');
+  const [pastQuery, setPastQuery] = useState(presetStore);
   const [pastMeals, setPastMeals] = useState<PastMeal[]>([]);
   /** 已存在資料庫裡的照片（編輯時） */
   const [savedPhotoUri, setSavedPhotoUri] = useState<string | null>(null);
@@ -74,7 +82,7 @@ export default function MealEditorScreen() {
   const [loaded, setLoaded] = useState(editId == null);
   /** 剛打開時的內容；新增是空白，編輯是讀進來的那筆 */
   const [initial, setInitial] = useState<string | null>(() =>
-    editId == null ? snap({ date, mealType, title: '', store: '', price: '', photo: null, items: [] }) : null,
+    editId == null ? snap({ date, mealType, title: '', store: presetStore, price: '', photo: null, items: [] }) : null,
   );
 
   useEffect(() => {
