@@ -1,7 +1,7 @@
 import { router, useRootNavigationState } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { recoverPendingPhoto, RecoveredPhoto, stashRecoveredPhoto } from '@/lib/photo';
+import { cleanTempPhotos, recoverPendingPhoto, RecoveredPhoto, stashRecoveredPhoto } from '@/lib/photo';
 
 /**
  * Android 在相機開著時把 App 殺掉的話，App 會從首頁重新開始，拍好的照片也不見了。
@@ -16,7 +16,9 @@ export function PhotoRecovery() {
   useEffect(() => {
     recoverPendingPhoto()
       .then((r) => r && setFound(r))
-      .catch((e) => Alert.alert('照片沒有拍成功', `${(e as Error).message}\n請再拍一次。`));
+      .catch((e) => Alert.alert('照片沒有拍成功', `${(e as Error).message}\n請再拍一次。`))
+      // 撈完才清舊的暫存照片，免得刪到要撈回來的那張
+      .finally(cleanTempPhotos);
   }, []);
 
   useEffect(() => {

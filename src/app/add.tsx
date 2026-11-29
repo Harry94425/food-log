@@ -23,7 +23,7 @@ import {
   toDateKey,
   updateMeal,
 } from '@/lib/db';
-import { deletePhoto, persistPhoto, PhotoPurpose, pickPhoto, PickedPhoto, takeRecoveredPhoto } from '@/lib/photo';
+import { deletePhoto, deleteTempPhoto, persistPhoto, PhotoPurpose, pickPhoto, PickedPhoto, takeRecoveredPhoto } from '@/lib/photo';
 import { getSavedProduct, lookupOpenFoodFacts, saveProduct } from '@/lib/products';
 import { scheduleReminders } from '@/lib/reminders';
 import { LABEL_TASK, MEAL_TASK } from '@/lib/recognizer/tasks';
@@ -371,6 +371,8 @@ export default function MealEditorScreen() {
       }
       // 今天記了這一餐，就取消今天這一餐的提醒
       scheduleReminders(db).catch(() => {});
+      // 已經複製到 photos 資料夾，快取裡的暫存檔可以刪了
+      if (photo) deleteTempPhoto(photo.uri);
       allowLeave();
       router.back();
     } catch (e) {
@@ -444,7 +446,7 @@ export default function MealEditorScreen() {
       </Pressable>
       <BarcodeScanner visible={scanning} onScanned={onBarcode} onClose={() => setScanning(false)} />
 
-      {photoUri && <Image source={{ uri: photoUri }} contentFit="cover" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 12 }} />}
+      {photoUri && <Image source={{ uri: photoUri }} cachePolicy="memory" contentFit="cover" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 12 }} />}
 
       {photoUri && (
         <Pressable style={ui.buttonOutline} onPress={() => recognize()} disabled={busy}>

@@ -111,6 +111,8 @@ export function DayView({ date }: { date: string }) {
             <Image
               source={{ uri: meal.photo_uri }}
               recyclingKey={meal.photo_uri}
+              // 照片本來就存在手機裡，不用再複製一份到磁碟快取（預設會一直長到好幾百 MB）
+              cachePolicy="memory"
               contentFit="cover"
               style={{ width: 56, height: 56, borderRadius: 8 }}
             />

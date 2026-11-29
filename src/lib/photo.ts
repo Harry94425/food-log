@@ -61,6 +61,8 @@ async function processAsset(asset: ImagePicker.ImagePickerAsset): Promise<Picked
   }
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+  // 原圖（相機拍的一張好幾 MB）縮完就用不到了，不刪會一直堆在快取
+  deleteTempPhoto(asset.uri);
   if (!saved.base64) throw new Error('照片處理失敗。');
   return { uri: saved.uri, base64: saved.base64, mimeType: 'image/jpeg' };
 }
@@ -127,6 +129,35 @@ export function persistPhoto(tempUri: string): string {
   const dest = new File(dir, `${Date.now()}.jpg`);
   new File(tempUri).copy(dest);
   return dest.uri;
+}
+
+/** 只刪快取資料夾裡的暫存照片；相簿原檔、已經存好的照片都不會動 */
+export function deleteTempPhoto(uri: string | null | undefined) {
+  if (uri && uri.startsWith(Paths.cache.uri)) deletePhoto(uri);
+}
+
+/** ImagePicker、ImageManipulator 放暫存照片的快取子資料夾 */
+const TEMP_PHOTO_DIRS = ['ImagePicker', 'ImageManipulator'];
+/** 太新的先不刪：可能是正在新增畫面上、還沒存的照片 */
+const TEMP_PHOTO_MAX_AGE = 24 * 60 * 60 * 1000;
+
+/**
+ * 清掉舊版留下、或拍了沒存的暫存照片。
+ * 要在 recoverPendingPhoto 之後呼叫，不然會刪到 App 被殺掉前剛拍、還沒撈回來的照片。
+ */
+export function cleanTempPhotos() {
+  const cutoff = Date.now() - TEMP_PHOTO_MAX_AGE;
+  for (const name of TEMP_PHOTO_DIRS) {
+    try {
+      const dir = new Directory(Paths.cache, name);
+      if (!dir.exists) continue;
+      for (const entry of dir.list()) {
+        if (entry instanceof File && (entry.modificationTime ?? 0) < cutoff) entry.delete();
+      }
+    } catch {
+      // 清不掉就下次再清
+    }
+  }
 }
 
 export function deletePhoto(uri: string | null) {
