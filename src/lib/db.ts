@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { FoodItem } from './recognizer/types';
 
 export const DB_NAME = 'foodlog.db';
-const DATABASE_VERSION = 8;
+const DATABASE_VERSION = 9;
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'late_night' | 'snack' | 'drink' | 'ride_fuel';
 
@@ -189,6 +189,10 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
         excluded INTEGER NOT NULL DEFAULT 0
       );
     `);
+  }
+  if (current < 9) {
+    // 自己加的店家屬於哪些餐別（逗號分隔，空字串代表不限），轉盤篩選早餐、點心等用
+    await db.execAsync(`ALTER TABLE wheel_stores ADD COLUMN meal_types TEXT NOT NULL DEFAULT '';`);
   }
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
 }

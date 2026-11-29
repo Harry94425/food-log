@@ -1,4 +1,4 @@
-import { Ref, useImperativeHandle, useRef, useState } from 'react';
+import { Ref, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from './theme';
@@ -11,7 +11,13 @@ export type WheelHandle = {
   spin: (index: number, onDone: () => void) => void;
 };
 
-type Props = { labels: string[]; size: number; ref?: Ref<WheelHandle> };
+/** weight 越大扇形越大，跟被轉到的機率成正比 */
+export type WheelSlice = { label: string; weight: number };
+
+type Props = { slices: WheelSlice[]; size: number; ref?: Ref<WheelHandle> };
+
+/** 扇形小於這個角度就不寫字，擠不下 */
+const MIN_LABEL_DEG = 12;
 
 const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
 
@@ -27,27 +33,41 @@ function slicePath(c: number, r: number, from: number, to: number) {
   return `M ${c} ${c} L ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y} Z`;
 }
 
+/** 每格的起訖角度，依權重分配 */
+function sliceArcs(slices: WheelSlice[]) {
+  const total = slices.reduce((sum, s) => sum + s.weight, 0) || 1;
+  const arcs: { from: number; to: number }[] = [];
+  let acc = 0;
+  for (const s of slices) {
+    const from = acc;
+    acc += (s.weight / total) * 360;
+    arcs.push({ from, to: acc });
+  }
+  return arcs;
+}
+
 /** 字太長會超出扇形，截短 */
 function shorten(s: string, max: number) {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
-export function Wheel({ labels, size, ref }: Props) {
+export function Wheel({ slices, size, ref }: Props) {
   const { colors } = useTheme();
   const [rotation] = useState(() => new Animated.Value(0));
   /** 目前轉到的角度（累加，不取餘數，下一次才會繼續往同方向轉） */
   const angle = useRef(0);
 
-  const n = labels.length;
-  const seg = 360 / Math.max(n, 1);
+  const n = slices.length;
+  const arcs = useMemo(() => sliceArcs(slices), [slices]);
 
   useImperativeHandle(
     ref,
     () => ({
       spin(index, onDone) {
-        // 第 index 格的中心要停在正上方的指針；格內隨機偏一點，看起來比較自然
-        const jitter = (Math.random() - 0.5) * seg * 0.7;
-        const target = (360 - ((index + 0.5) * seg + jitter)) % 360;
+        // 第 index 格要停在正上方的指針；停在格子中間附近隨機一點，看起來比較自然
+        const { from, to } = arcs[index];
+        const landing = from + (to - from) * (0.5 + (Math.random() - 0.5) * 0.7);
+        const target = (360 - landing) % 360;
         const base = angle.current - (angle.current % 360);
         const next = base + 360 * 6 + ((target + 360) % 360);
         angle.current = next;
@@ -59,7 +79,7 @@ export function Wheel({ labels, size, ref }: Props) {
         }).start(({ finished }) => finished && onDone());
       },
     }),
-    [rotation, seg],
+    [rotation, arcs],
   );
 
   const c = size / 2;
@@ -98,10 +118,10 @@ export function Wheel({ labels, size, ref }: Props) {
           ) : n === 1 ? (
             <Circle cx={c} cy={c} r={r} fill={SLICE_COLORS[0]} />
           ) : (
-            labels.map((_, i) => (
+            arcs.map(({ from, to }, i) => (
               <Path
                 key={i}
-                d={slicePath(c, r, i * seg, (i + 1) * seg)}
+                d={slicePath(c, r, from, to)}
                 // 最後一格跟第一格顏色錯開
                 fill={SLICE_COLORS[(i === n - 1 && i % SLICE_COLORS.length === 0 ? 1 : i) % SLICE_COLORS.length]}
                 stroke={colors.card}
@@ -109,8 +129,10 @@ export function Wheel({ labels, size, ref }: Props) {
               />
             ))
           )}
-          {labels.map((label, i) => {
-            const mid = (i + 0.5) * seg;
+          {slices.map(({ label }, i) => {
+            const { from, to } = arcs[i];
+            if (n > 1 && to - from < MIN_LABEL_DEG) return null;
+            const mid = (from + to) / 2;
             const p = point(r * 0.6, mid, c);
             // 字沿著半徑方向排，左半邊翻過來才不會倒著
             const rot = mid - 90 + (mid > 180 ? 180 : 0);
