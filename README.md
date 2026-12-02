@@ -73,7 +73,7 @@ npx eas-cli@latest build -p android --profile preview
 ## 結構
 
 - `src/app/` — 畫面（Expo Router）
-  - `(tabs)/` — 今天、歷史、設定
+  - `(tabs)/` — 今天、吃什麼（轉盤）、歷史、設定
   - `add.tsx` — 新增／編輯餐點
   - `day/[date].tsx` — 某一天的紀錄
   - `strava-connect.tsx` — App 內 Strava 授權頁
